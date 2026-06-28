@@ -1,0 +1,20 @@
+# Optional: deploy ONLY the backend API to Render (e.g. if you prefer a
+# persistent, always-warm process over Vercel's serverless functions).
+# The default/recommended path is a single Vercel project (see README) where
+# the FastAPI app runs as a Python serverless function — no Render needed.
+#
+# If you use this, set NEXT_PUBLIC_API_URL on the frontend to the Render URL.
+services:
+  - type: web
+    name: wordle-solver-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn solver_api.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.9"
+      # Allowed frontend origin(s). Set to your deployed frontend URL.
+      - key: CORS_ORIGINS
+        value: "*"

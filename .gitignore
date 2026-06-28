@@ -1,0 +1,32 @@
+# ---- Python ----
+.venv/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Raw (uncompressed) matrix caches; the compressed .npz artifact IS committed
+# so serverless cold starts load instead of rebuild.
+data/pattern_matrix_*.npy
+
+# ---- Node / Next.js ----
+node_modules/
+.next/
+out/
+build/
+*.tsbuildinfo
+
+# ---- env ----
+.env
+.env.local
+.env.*.local
+
+# ---- deploy / editor / OS ----
+.vercel
+.DS_Store
+*.pem
+.idea/
+.vscode/
+*.log

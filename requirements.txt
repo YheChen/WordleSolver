@@ -1,0 +1,7 @@
+# Pinned with lower bounds so the project installs cleanly on Python 3.11–3.14.
+# For a fully reproducible deploy, freeze these (pip freeze) after first install.
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+numpy>=2.1.0
+pandas>=2.2.0
+pydantic>=2.9.0
