@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion } from "framer-motion";
-import { Sparkles, ArrowRight, Trophy, Target, Lightbulb } from "lucide-react";
+import { Sparkles, ArrowRight, Trophy, Target, Lightbulb, Info } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -107,6 +107,17 @@ export function RecommendationCard({ solve, loading, status, canUse, onUse }: Pr
           </motion.div>
         ) : (
           <p className="text-sm text-muted-foreground">No recommendation available.</p>
+        )}
+
+        {status === "playing" && solve?.expanded_search && (
+          <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/5 px-3 py-2 text-xs text-muted-foreground">
+            <Info className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
+            <span>
+              No common Wordle answers matched, so this is searching the{" "}
+              <span className="font-medium text-foreground">full word list</span>.
+              The answer may be a less common word.
+            </span>
+          </div>
         )}
 
         {status === "playing" && solve && solve.top_guesses.length > 1 && (

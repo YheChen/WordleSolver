@@ -173,6 +173,45 @@ def test_practice_game_flow():
     assert won["solved"] is True and won["pattern"] == "GGGGG"
 
 
+def test_full_list_fallback_when_curated_exhausted():
+    # These clues (from a real game whose answer was PSHAW) have no match in the
+    # curated 2,315-answer list, so the solver must fall back to the full list.
+    payload = {
+        "guesses": [
+            {"guess": "adieu", "pattern": "YBBBB"},
+            {"guess": "thank", "pattern": "BYYBB"},
+            {"guess": "harsh", "pattern": "YYBYB"},
+        ]
+    }
+    r = client.post("/api/solve/next", json=payload).json()
+    assert r["expanded_search"] is True
+    assert r["candidates_remaining"] > 0
+    assert "pshaw" in r["candidates"]
+    assert r["recommendation"]["word"]
+
+    # explain and filter fall back too (instead of raising a contradiction).
+    e = client.post("/api/explain", json=payload).json()
+    assert e["expanded_search"] is True and e["candidates_before"] > 0
+
+    f = client.post("/api/filter", json=payload).json()
+    assert f["expanded_search"] is True and "pshaw" in f["candidates"]
+
+
+def test_genuine_contradiction_still_reports_empty():
+    # Impossible even in the full list: position 0 is claimed green as both S and
+    # C, so no word (curated or otherwise) can satisfy both clues.
+    payload = {
+        "guesses": [
+            {"guess": "slate", "pattern": "GBBBB"},
+            {"guess": "crane", "pattern": "GBBBB"},
+        ]
+    }
+    r = client.post("/api/solve/next", json=payload).json()
+    assert r["candidates_remaining"] == 0
+    assert r["recommendation"] is None
+    assert r["expanded_search"] is False
+
+
 def test_practice_rejects_non_words_and_bad_tokens():
     token = client.post("/api/practice/new", json={"seed": 2}).json()["token"]
     invalid = client.post(

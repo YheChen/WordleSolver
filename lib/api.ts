@@ -37,6 +37,8 @@ export interface SolveResponse {
   candidates_truncated: boolean;
   solved: boolean;
   elapsed_ms: number;
+  /** True when results came from the full word list (curated list exhausted). */
+  expanded_search: boolean;
 }
 
 export interface FilterResponse {
@@ -44,6 +46,7 @@ export interface FilterResponse {
   candidates: string[];
   truncated: boolean;
   elapsed_ms: number;
+  expanded_search: boolean;
 }
 
 export interface PatternBucket {
@@ -65,6 +68,7 @@ export interface ExplainResponse {
   alternatives: GuessScore[];
   explanation: string;
   elapsed_ms: number;
+  expanded_search: boolean;
 }
 
 export interface GamePath {

@@ -108,6 +108,12 @@ Across a benchmark of real answers the solver averages **~3.5 guesses** with a
 canonical originals: 2,315 answers plus 10,657 additional valid guesses, for
 **12,972** legal guesses in total.
 
+Because that curated answer list is a static snapshot and can lag the live game
+(the NYT edits its answers over time), the solver **automatically falls back to
+searching all 12,972 valid words** if the curated list is exhausted, so a real
+answer outside the snapshot (for example `PSHAW`) is still found instead of a
+false "no words remain". The UI flags when it has expanded the search.
+
 ## Architecture
 
 The frontend and backend share one repository root and deploy together as a

@@ -273,6 +273,88 @@ class WordleEngine:
         order = np.argsort(-counts)
         return [(int(codes[k]), int(counts[k])) for k in order[:top]]
 
+    # ------------------------------------------------- full word-list search
+    # The curated answer list is a static snapshot and can lag the live game
+    # (e.g. NYT edits its answers), so the true answer may be a legal word that
+    # is not in it. These methods search the full 12,972-word list instead.
+    def filter_candidates_full(self, constraints: list[Constraint]) -> np.ndarray:
+        """Return *guess-list* indices consistent with every constraint."""
+        idx = np.arange(len(self.guesses), dtype=np.intp)
+        for c in constraints:
+            gi = self.guess_index.get(c.guess)
+            gcode = (
+                self._guess_codes[gi][None, :]
+                if gi is not None
+                else words_to_codes([c.guess])
+            )
+            patterns = build_pattern_matrix(gcode, self._guess_codes[idx])[0]
+            idx = idx[patterns == c.pattern]
+            if idx.size == 0:
+                break
+        return idx
+
+    def rank_guesses_full(
+        self,
+        cand_idx_full: np.ndarray,
+        top_n: int = 15,
+        hard_mode: bool = False,
+        answers_only: bool = False,
+    ) -> list[GuessScore]:
+        """Rank guesses when candidates come from the full word list.
+
+        Builds the needed pattern sub-matrix on the fly (candidate sets here are
+        small, since this path only runs once the curated list is exhausted).
+        """
+        n = int(cand_idx_full.size)
+        if n == 0:
+            return []
+        if n == 1:
+            w = self.guesses[int(cand_idx_full[0])]
+            return [GuessScore(w, 0.0, 1.0, True)]
+
+        if hard_mode:
+            pool_idx = cand_idx_full
+        elif answers_only:
+            pool_idx = self.answer_pool_rows
+        else:
+            pool_idx = np.arange(len(self.guesses), dtype=np.intp)
+
+        cand_codes = self._guess_codes[cand_idx_full]
+        sub = build_pattern_matrix(self._guess_codes[pool_idx], cand_codes)
+        entropy, expected_remaining = self._entropy_for_guesses(sub, cand_idx_full)
+
+        cand_set = {int(i) for i in cand_idx_full}
+        is_answer = np.array([int(i) in cand_set for i in pool_idx], dtype=bool)
+        order = np.lexsort((-is_answer.astype(np.int8), -entropy))
+        results: list[GuessScore] = []
+        for k in order[:top_n]:
+            results.append(
+                GuessScore(
+                    word=self.guesses[int(pool_idx[k])],
+                    entropy=float(entropy[k]),
+                    expected_remaining=float(expected_remaining[k]),
+                    is_possible_answer=bool(is_answer[k]),
+                )
+            )
+        return results
+
+    def candidate_words_full(self, cand_idx_full: np.ndarray) -> list[str]:
+        return [self.guesses[int(i)] for i in cand_idx_full]
+
+    def pattern_distribution_full(
+        self, guess: str, cand_idx_full: np.ndarray, top: int = 6
+    ) -> list[tuple[int, int]]:
+        gi = self.guess_index.get(guess)
+        gcode = (
+            self._guess_codes[gi][None, :]
+            if gi is not None
+            else words_to_codes([guess])
+        )
+        row = build_pattern_matrix(gcode, self._guess_codes[cand_idx_full])[0]
+        vals, counts = np.unique(row, return_counts=True)
+        order = np.argsort(-counts)
+        return [(int(vals[k]), int(counts[k])) for k in order[:top]]
+
 
 def _membership_mask(
     pool_rows: np.ndarray, cand_idx: np.ndarray, engine: "WordleEngine"

@@ -50,6 +50,11 @@ class SolveResponse(BaseModel):
     candidates_truncated: bool
     solved: bool
     elapsed_ms: float
+    expanded_search: bool = Field(
+        False,
+        description="True when results come from the full word list because the "
+        "curated answer list was exhausted.",
+    )
 
 
 class FilterRequest(BaseModel):
@@ -61,6 +66,7 @@ class FilterResponse(BaseModel):
     candidates: list[str]
     truncated: bool
     elapsed_ms: float
+    expanded_search: bool = False
 
 
 class ExplainRequest(BaseModel):
@@ -92,6 +98,7 @@ class ExplainResponse(BaseModel):
     alternatives: list[GuessScoreModel]
     explanation: str
     elapsed_ms: float
+    expanded_search: bool = False
 
 
 class BenchmarkRequest(BaseModel):
