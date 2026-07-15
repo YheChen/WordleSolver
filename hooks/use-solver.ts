@@ -255,6 +255,36 @@ export function useSolver() {
     refresh([], options);
   }, [refresh, options]);
 
+  // Whether there is a submitted guess that can be taken back.
+  const canUndo = React.useMemo(() => rows.some((r) => r.locked), [rows]);
+
+  // Re-open the most recently submitted guess for editing, preserving earlier
+  // guesses. Its letters and tiles are kept so a mis-entered pattern can just
+  // be corrected and re-submitted.
+  const undo = React.useCallback(() => {
+    let last = -1;
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (rows[i].locked) {
+        last = i;
+        break;
+      }
+    }
+    if (last === -1) return;
+
+    const newRows = rows.slice(0, last + 1).map((r, i) => ({
+      ...r,
+      letters: [...r.letters],
+      tiles: [...r.tiles],
+      locked: i === last ? false : r.locked,
+    }));
+
+    setRows(newRows);
+    setStatus("playing");
+    setError(null);
+    // Recommendation reverts to the state before that guess was submitted.
+    refresh(constraintsFromRows(newRows), options);
+  }, [rows, constraintsFromRows, refresh, options]);
+
   const retry = React.useCallback(() => {
     refresh(constraintsFromRows(rows), options);
   }, [refresh, constraintsFromRows, rows, options]);
@@ -278,5 +308,7 @@ export function useSolver() {
     submitRow,
     reset,
     retry,
+    undo,
+    canUndo,
   };
 }
