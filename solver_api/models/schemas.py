@@ -130,3 +130,38 @@ class HealthResponse(BaseModel):
     guesses: int
     version: str
     matrix_ready: bool
+
+
+# --------------------------------------------------------------- practice
+
+class PracticeNewRequest(BaseModel):
+    seed: int | None = Field(
+        None, description="Optional RNG seed for a reproducible answer."
+    )
+
+
+class PracticeNewResponse(BaseModel):
+    token: str = Field(..., description="Opaque game token encoding the hidden answer.")
+    max_guesses: int
+    word_length: int
+
+
+class PracticeGuessRequest(BaseModel):
+    token: str = Field(..., description="Token from /api/practice/new.")
+    guess: str = Field(..., description="A 5-letter guess.", examples=["slate"])
+
+
+class PracticeGuessResponse(BaseModel):
+    valid: bool = Field(..., description="Whether the guess is an accepted word.")
+    pattern: str | None = Field(
+        None, description="Feedback (G/Y/B) when valid; null otherwise."
+    )
+    solved: bool = Field(False, description="True when the guess matches the answer.")
+
+
+class PracticeRevealRequest(BaseModel):
+    token: str
+
+
+class PracticeRevealResponse(BaseModel):
+    answer: str

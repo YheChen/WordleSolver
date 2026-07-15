@@ -16,7 +16,14 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .routes import benchmark, explain, filter as filter_route, health, solve
+from .routes import (
+    benchmark,
+    explain,
+    filter as filter_route,
+    health,
+    practice,
+    solve,
+)
 from .solver.engine import get_engine
 from .utils.config import VERSION, cors_origins
 
@@ -65,6 +72,7 @@ app.include_router(solve.router)
 app.include_router(explain.router)
 app.include_router(filter_route.router)
 app.include_router(benchmark.router)
+app.include_router(practice.router)
 
 
 @app.get("/", include_in_schema=False)
@@ -79,5 +87,8 @@ def root() -> dict:
             "POST /api/explain",
             "POST /api/filter",
             "POST /api/benchmark",
+            "POST /api/practice/new",
+            "POST /api/practice/guess",
+            "POST /api/practice/reveal",
         ],
     }
