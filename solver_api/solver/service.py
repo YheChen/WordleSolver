@@ -15,7 +15,12 @@ import numpy as np
 import pandas as pd
 
 from .engine import Constraint, GuessScore, get_engine
-from .patterns import ALL_GREEN, pattern_to_string, string_to_pattern
+from .patterns import (
+    ALL_GREEN,
+    build_pattern_matrix,
+    pattern_to_string,
+    string_to_pattern,
+)
 
 MAX_CANDIDATES_RETURNED = 300
 
@@ -67,10 +72,31 @@ def _solve_cached(
     answers_only: bool,
 ) -> dict:
     engine = get_engine()
+    solved = bool(constraints) and constraints[-1].pattern == ALL_GREEN
     cand_idx = engine.filter_candidates(list(constraints))
     n = int(len(cand_idx))
 
-    solved = bool(constraints) and constraints[-1].pattern == ALL_GREEN
+    # Fall back to the full valid-word list when the curated answer snapshot is
+    # exhausted, so a real answer outside it (e.g. a word NYT added later) is
+    # still found instead of a false "no words remain".
+    if n == 0 and bool(constraints):
+        full_idx = engine.filter_candidates_full(list(constraints))
+        if full_idx.size > 0:
+            ranked = engine.rank_guesses_full(
+                full_idx, top_n=top_n, hard_mode=hard_mode, answers_only=answers_only
+            )
+            words = engine.candidate_words_full(full_idx)
+            fn = int(full_idx.size)
+            return {
+                "recommendation": _score_dict(ranked[0]) if ranked else None,
+                "candidates_remaining": fn,
+                "top_guesses": [_score_dict(g) for g in ranked],
+                "candidates": words[:MAX_CANDIDATES_RETURNED],
+                "candidates_truncated": fn > MAX_CANDIDATES_RETURNED,
+                "solved": solved,
+                "expanded_search": True,
+            }
+
     ranked = engine.rank_guesses(
         list(constraints),
         cand_idx,
@@ -89,6 +115,7 @@ def _solve_cached(
         "candidates": candidates[:MAX_CANDIDATES_RETURNED],
         "candidates_truncated": n > MAX_CANDIDATES_RETURNED,
         "solved": solved,
+        "expanded_search": False,
     }
 
 
@@ -122,10 +149,17 @@ def filter_words(raw_guesses: list) -> dict:
     engine = get_engine()
     cand_idx = engine.filter_candidates(list(constraints))
     words = engine.candidate_words(cand_idx)
+    expanded = False
+    if len(words) == 0 and constraints:
+        full_idx = engine.filter_candidates_full(list(constraints))
+        if full_idx.size > 0:
+            words = engine.candidate_words_full(full_idx)
+            expanded = True
     return {
-        "count": int(len(cand_idx)),
+        "count": len(words),
         "candidates": words[:MAX_CANDIDATES_RETURNED],
         "truncated": len(words) > MAX_CANDIDATES_RETURNED,
+        "expanded_search": expanded,
         "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2),
     }
 
@@ -142,18 +176,34 @@ def explain(
     cand_idx = engine.filter_candidates(list(constraints))
     n = int(len(cand_idx))
 
-    if n == 0:
+    # Same full-list fallback as solve_next (see _solve_cached).
+    expanded = False
+    full_idx = None
+    if n == 0 and constraints:
+        full_idx = engine.filter_candidates_full(list(constraints))
+        expanded = full_idx.size > 0
+
+    if n == 0 and not expanded:
         raise SolverError(
             "No candidate words remain. The feedback so far is contradictory."
         )
 
-    ranked = engine.rank_guesses(
-        list(constraints),
-        cand_idx,
-        top_n=8,
-        hard_mode=hard_mode,
-        answers_only=answers_only,
-    )
+    if expanded:
+        ncand = int(full_idx.size)
+        ranked = engine.rank_guesses_full(
+            full_idx, top_n=8, hard_mode=hard_mode, answers_only=answers_only
+        )
+        cand_word_set = set(engine.candidate_words_full(full_idx))
+    else:
+        ncand = n
+        ranked = engine.rank_guesses(
+            list(constraints),
+            cand_idx,
+            top_n=8,
+            hard_mode=hard_mode,
+            answers_only=answers_only,
+        )
+        cand_word_set = set(engine.candidate_words(cand_idx))
 
     # Pick the guess to explain: the requested word, else the top recommendation.
     target: GuessScore | None = None
@@ -164,14 +214,17 @@ def explain(
         target = next((g for g in ranked if g.word == word), None)
         if target is None:
             # Score this specific word even if it's outside the top list.
-            sub = engine.matrix[engine.guess_index[word]][cand_idx]
-            ent, exp = engine._entropy_for_guesses(sub[None, :], cand_idx)
+            gcode = engine._guess_codes[engine.guess_index[word]][None, :]
+            if expanded:
+                sub = build_pattern_matrix(gcode, engine._guess_codes[full_idx])
+            else:
+                sub = engine.matrix[engine.guess_index[word]][cand_idx][None, :]
+            ent, exp = engine._entropy_for_guesses(sub, None)
             target = GuessScore(
                 word=word,
                 entropy=float(ent[0]),
                 expected_remaining=float(exp[0]),
-                is_possible_answer=word in engine.answer_index
-                and engine.answer_index[word] in set(int(i) for i in cand_idx),
+                is_possible_answer=word in cand_word_set,
             )
     else:
         target = ranked[0] if ranked else None
@@ -179,14 +232,17 @@ def explain(
     if target is None:
         raise SolverError("Unable to score a recommendation.")
 
-    dist = engine.pattern_distribution(target.word, cand_idx, top=6)
-    total_bits = math.log2(n) if n > 0 else 0.0
+    if expanded:
+        dist = engine.pattern_distribution_full(target.word, full_idx, top=6)
+    else:
+        dist = engine.pattern_distribution(target.word, cand_idx, top=6)
+    total_bits = math.log2(ncand) if ncand > 0 else 0.0
     distribution = [
         {
             "pattern": pattern_to_string(code),
             "pattern_code": code,
             "count": count,
-            "probability": round(count / n, 4),
+            "probability": round(count / ncand, 4),
         }
         for code, count in dist
     ]
@@ -195,13 +251,14 @@ def explain(
         "word": target.word,
         "entropy": round(target.entropy, 4),
         "is_possible_answer": target.is_possible_answer,
-        "candidates_before": n,
+        "candidates_before": ncand,
         "expected_remaining": round(target.expected_remaining, 2),
         "total_bits_before": round(total_bits, 4),
         "bits_after": round(max(total_bits - target.entropy, 0.0), 4),
         "pattern_distribution": distribution,
         "alternatives": [_score_dict(g) for g in ranked[:5]],
-        "explanation": _build_explanation(target, n, total_bits, distribution),
+        "explanation": _build_explanation(target, ncand, total_bits, distribution),
+        "expanded_search": expanded,
         "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2),
     }
 
