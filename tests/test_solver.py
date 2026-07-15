@@ -146,3 +146,39 @@ def test_benchmark():
     assert body["games_played"] == 10
     assert 0 <= body["win_rate"] <= 1
     assert body["first_guess"] == "soare"
+
+
+def test_practice_game_flow():
+    # New game with a fixed seed -> deterministic answer.
+    new = client.post("/api/practice/new", json={"seed": 1}).json()
+    token = new["token"]
+    assert new["max_guesses"] == 6 and new["word_length"] == 5
+
+    answer = client.post("/api/practice/reveal", json={"token": token}).json()["answer"]
+    assert len(answer) == 5 and answer.isalpha()
+    # The token must not leak the answer in plaintext.
+    assert answer.lower() not in token.lower()
+
+    # A valid guess returns feedback that matches the scalar reference.
+    g = client.post(
+        "/api/practice/guess", json={"token": token, "guess": "crane"}
+    ).json()
+    assert g["valid"] is True and len(g["pattern"]) == 5
+    assert g["pattern"] == pattern_to_string(feedback_code("crane", answer.lower()))
+
+    # Guessing the answer wins.
+    won = client.post(
+        "/api/practice/guess", json={"token": token, "guess": answer.lower()}
+    ).json()
+    assert won["solved"] is True and won["pattern"] == "GGGGG"
+
+
+def test_practice_rejects_non_words_and_bad_tokens():
+    token = client.post("/api/practice/new", json={"seed": 2}).json()["token"]
+    invalid = client.post(
+        "/api/practice/guess", json={"token": token, "guess": "zzzzz"}
+    ).json()
+    assert invalid["valid"] is False and invalid["pattern"] is None
+
+    bad = client.post("/api/practice/reveal", json={"token": "!!!not-a-token"})
+    assert bad.status_code == 400

@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { RotateCcw, AlertTriangle, Info } from "lucide-react";
+import { RotateCcw, Undo2, AlertTriangle, Info } from "lucide-react";
 
 import { Board } from "./board";
 import { Keyboard } from "./keyboard";
@@ -28,6 +28,14 @@ export function Solver() {
     const handler = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) {
+        return;
+      }
+      // Cmd/Ctrl+Z takes back the last submitted guess.
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z") {
+        if (s.canUndo) {
+          e.preventDefault();
+          s.undo();
+        }
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -91,20 +99,39 @@ export function Solver() {
                 hint="Restrict suggestions to the official answer list (no probe words)."
               />
             </div>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={s.reset}
-                  className="gap-1.5"
-                >
-                  <RotateCcw className="size-4" />
-                  Reset
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Start a new game</TooltipContent>
-            </Tooltip>
+            <div className="flex items-center gap-1.5">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={s.undo}
+                    disabled={!s.canUndo}
+                    aria-label="Undo last guess"
+                    className="gap-1.5"
+                  >
+                    <Undo2 className="size-4" />
+                    <span className="hidden sm:inline">Undo</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Take back the last guess (⌘/Ctrl+Z)</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={s.reset}
+                    aria-label="Reset game"
+                    className="gap-1.5"
+                  >
+                    <RotateCcw className="size-4" />
+                    <span className="hidden sm:inline">Reset</span>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Start a new game</TooltipContent>
+              </Tooltip>
+            </div>
           </div>
         </div>
       </div>

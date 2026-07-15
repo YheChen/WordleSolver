@@ -96,6 +96,22 @@ export interface HealthResponse {
   matrix_ready: boolean;
 }
 
+export interface PracticeNewResponse {
+  token: string;
+  max_guesses: number;
+  word_length: number;
+}
+
+export interface PracticeGuessResponse {
+  valid: boolean;
+  pattern: string | null;
+  solved: boolean;
+}
+
+export interface PracticeRevealResponse {
+  answer: string;
+}
+
 // --------------------------------------------------------------- requests
 
 export interface SolveOptions {
@@ -173,6 +189,15 @@ export const api = {
     params: { sample_size?: number; first_guess?: string; hard_mode?: boolean; seed?: number },
     signal?: AbortSignal
   ) => request<BenchmarkResponse>("/api/benchmark", params, signal),
+
+  practiceNew: (seed?: number, signal?: AbortSignal) =>
+    request<PracticeNewResponse>("/api/practice/new", { seed }, signal),
+
+  practiceGuess: (token: string, guess: string, signal?: AbortSignal) =>
+    request<PracticeGuessResponse>("/api/practice/guess", { token, guess }, signal),
+
+  practiceReveal: (token: string, signal?: AbortSignal) =>
+    request<PracticeRevealResponse>("/api/practice/reveal", { token }, signal),
 };
 
 // ------------------------------------------------------------- pattern utils
@@ -180,6 +205,14 @@ export const api = {
 /** Convert an array of tile states into the backend's pattern string. */
 export function tilesToPattern(tiles: TileState[]): string {
   return tiles.map((t) => "BYG"[t]).join("");
+}
+
+/** Parse a feedback string (e.g. "GYBBB") into tile states. */
+export function patternToTiles(pattern: string): TileState[] {
+  return pattern
+    .toUpperCase()
+    .split("")
+    .map((c) => (c === "G" ? 2 : c === "Y" ? 1 : 0));
 }
 
 export const TILE_LABELS: Record<TileState, string> = {

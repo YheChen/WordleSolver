@@ -1,6 +1,7 @@
 import { Header } from "@/components/wordle/header";
 import { Solver } from "@/components/wordle/solver";
 import { BenchmarkCard } from "@/components/wordle/benchmark-card";
+import { Practice } from "@/components/wordle/practice";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 
 export default function Home() {
@@ -19,6 +20,10 @@ export default function Home() {
           <div className="mx-auto max-w-2xl">
             <BenchmarkCard />
           </div>
+        </TabsContent>
+
+        <TabsContent value="practice">
+          <Practice />
         </TabsContent>
 
         <footer className="mt-auto border-t pt-6 text-center text-xs text-muted-foreground">

@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { Sparkles, ArrowRight, Trophy, Target, Lightbulb } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -48,15 +48,16 @@ export function RecommendationCard({ solve, loading, status, canUse, onUse }: Pr
         ) : loading && !rec ? (
           <RecommendationSkeleton />
         ) : rec ? (
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={rec.word}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-              className="flex flex-col gap-4"
-            >
+          // Keyed on the word so it re-mounts and fades in on each new
+          // recommendation. (A prior AnimatePresence "wait" wrapper could hang
+          // on exit, freezing the headline on a stale word.)
+          <motion.div
+            key={rec.word}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.2 }}
+            className="flex flex-col gap-4"
+          >
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-baseline gap-3">
                   <span className="font-mono text-4xl font-bold uppercase tracking-[0.15em]">
@@ -103,8 +104,7 @@ export function RecommendationCard({ solve, loading, status, canUse, onUse }: Pr
                   hint="Expected number of candidates left after playing this guess."
                 />
               </div>
-            </motion.div>
-          </AnimatePresence>
+          </motion.div>
         ) : (
           <p className="text-sm text-muted-foreground">No recommendation available.</p>
         )}
